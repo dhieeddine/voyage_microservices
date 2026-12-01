@@ -1,0 +1,111 @@
+{
+  "info": {
+    "_postman_id": "30f66bab-fb27-44de-98e9-16e423c180f8",
+    "name": "Microservice Hôtels",
+    "description": "Recherche, réservation de chambres, conflit de dates et compensation. Le profil dev ne requiert pas de JWT.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8082" },
+    { "key": "hotelId", "value": "1" },
+    { "key": "chambreId", "value": "1" },
+    { "key": "reservationId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Rechercher les hôtels à Tunis",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/hotels?ville=Tunis&dateArrivee=2030-06-10&dateDepart=2030-06-12"
+      }
+    },
+    {
+      "name": "Lister chambres disponibles",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/hotels/{{hotelId}}/chambres?dateArrivee=2030-06-10&dateDepart=2030-06-12"
+      }
+    },
+    {
+      "name": "Réserver une chambre (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Réservation créée', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('reservationId', body.id);",
+              "pm.test('Statut confirmé', function () { pm.expect(body.statut).to.eql('CONFIRMEE'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Correlation-ID", "value": "postman-hotel-demo" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"chambreId\": {{chambreId}},\n  \"userId\": \"user-demo-1\",\n  \"dateArrivee\": \"2030-06-10\",\n  \"dateDepart\": \"2030-06-12\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/hotels/{{hotelId}}/reservations"
+      }
+    },
+    {
+      "name": "Double-booking même chambre et même période (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Conflit de disponibilité', function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"chambreId\": {{chambreId}},\n  \"userId\": \"user-demo-2\",\n  \"dateArrivee\": \"2030-06-11\",\n  \"dateDepart\": \"2030-06-13\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/hotels/{{hotelId}}/reservations"
+      }
+    },
+    {
+      "name": "Consulter la réservation",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/reservations-hotel/{{reservationId}}"
+      }
+    },
+    {
+      "name": "Compensation - annuler et libérer la période (204)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Annulation sans contenu', function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/reservations-hotel/{{reservationId}}"
+      }
+    }
+  ]
+}

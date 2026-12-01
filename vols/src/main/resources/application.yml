@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: vols
+  profiles:
+    default: dev
+
+server:
+  port: 8081
+
+app:
+  security:
+    jwt:
+      enabled: false

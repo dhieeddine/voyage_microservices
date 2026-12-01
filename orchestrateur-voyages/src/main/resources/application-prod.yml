@@ -1,0 +1,40 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+      client:
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_TOKEN_URI}
+        registration:
+          vols:
+            provider: keycloak
+            authorization-grant-type: client_credentials
+            client-id: ${VOLS_CLIENT_ID}
+            client-secret: ${VOLS_CLIENT_SECRET}
+          hotels:
+            provider: keycloak
+            authorization-grant-type: client_credentials
+            client-id: ${HOTELS_CLIENT_ID}
+            client-secret: ${HOTELS_CLIENT_SECRET}
+          paiement:
+            provider: keycloak
+            authorization-grant-type: client_credentials
+            client-id: ${PAIEMENT_CLIENT_ID}
+            client-secret: ${PAIEMENT_CLIENT_SECRET}
+
+app:
+  security:
+    jwt:
+      enabled: true

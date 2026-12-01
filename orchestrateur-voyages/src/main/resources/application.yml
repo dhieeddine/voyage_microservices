@@ -1,0 +1,88 @@
+spring:
+  application:
+    name: orchestrateur-voyages
+  profiles:
+    default: dev
+  cloud:
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          default:
+            connectTimeout: 1000
+            readTimeout: 2000
+            loggerLevel: basic
+          vols:
+            url: ${VOLS_URL:http://localhost:8081}
+          hotels:
+            url: ${HOTELS_URL:http://localhost:8082}
+          paiement:
+            url: ${PAIEMENT_URL:http://localhost:8083}
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+app:
+  security:
+    jwt:
+      enabled: false
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        ignoreExceptions:
+          - com.example.orchestrateur.exception.PaymentRefusedException
+          - com.example.orchestrateur.exception.DownstreamConflictException
+          - com.example.orchestrateur.exception.ResourceNotFoundException
+          - com.example.orchestrateur.exception.BadRequestException
+    instances:
+      vols:
+        baseConfig: default
+      hotels:
+        baseConfig: default
+      paiement:
+        baseConfig: default
+  timelimiter:
+    instances:
+      vols:
+        timeoutDuration: 2s
+      hotels:
+        timeoutDuration: 2s
+      paiement:
+        timeoutDuration: 2s
+  retry:
+    configs:
+      default:
+        maxAttempts: 2
+        waitDuration: 200ms
+        ignoreExceptions:
+          - com.example.orchestrateur.exception.PaymentRefusedException
+          - com.example.orchestrateur.exception.DownstreamConflictException
+          - com.example.orchestrateur.exception.ResourceNotFoundException
+          - com.example.orchestrateur.exception.BadRequestException
+    instances:
+      vols:
+        baseConfig: default
+      hotels:
+        baseConfig: default
+      paiement:
+        baseConfig: default
+
+logging:
+  pattern:
+    level: "%5p [correlationId:%X{correlationId}]"

@@ -1,0 +1,66 @@
+services:
+  vols:
+    build:
+      context: ./vols
+      dockerfile: Dockerfile
+    image: voyages-vols:local
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+    ports:
+      - "127.0.0.1:8081:8081"
+    networks:
+      - voyages
+    restart: unless-stopped
+
+  hotels:
+    build:
+      context: ./hotels
+      dockerfile: Dockerfile
+    image: voyages-hotels:local
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+    ports:
+      - "127.0.0.1:8082:8082"
+    networks:
+      - voyages
+    restart: unless-stopped
+
+  paiement:
+    build:
+      context: ./paiement
+      dockerfile: Dockerfile
+    image: voyages-paiement:local
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+    ports:
+      - "127.0.0.1:8083:8083"
+    networks:
+      - voyages
+    restart: unless-stopped
+
+  orchestrateur:
+    build:
+      context: ./orchestrateur-voyages
+      dockerfile: Dockerfile
+    image: voyages-orchestrateur:local
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      VOLS_URL: http://vols:8081
+      HOTELS_URL: http://hotels:8082
+      PAIEMENT_URL: http://paiement:8083
+    ports:
+      - "8080:8080"
+    depends_on:
+      vols:
+        condition: service_healthy
+      hotels:
+        condition: service_healthy
+      paiement:
+        condition: service_healthy
+    networks:
+      - voyages
+    restart: unless-stopped
+
+networks:
+  voyages:
+    driver: bridge

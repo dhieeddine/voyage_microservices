@@ -1,0 +1,152 @@
+{
+  "info": {
+    "_postman_id": "51f48f34-533f-4efb-909e-ce8e906d2661",
+    "name": "Orchestrateur Voyages - Saga",
+    "description": "Scénarios Saga heureux et paiement refusé avec vérification des compensations. Le profil dev ne requiert pas de JWT.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "userId", "value": "postman-user-1" },
+    { "key": "voyageId", "value": "" },
+    { "key": "voyageRefusId", "value": "" },
+    { "key": "reservationId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Créer voyage de démonstration - paiement OK",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Voyage créé', function () { pm.response.to.have.status(201); });",
+              "pm.collectionVariables.set('voyageId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"titre\": \"Voyage Paris Postman\",\n  \"destination\": \"Paris\",\n  \"volId\": 1,\n  \"hotelId\": 1,\n  \"chambreId\": 1,\n  \"dateArrivee\": \"2030-07-10\",\n  \"dateDepart\": \"2030-07-12\",\n  \"prixParPersonne\": 450.00,\n  \"devise\": \"TND\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/voyages"
+      }
+    },
+    {
+      "name": "Saga heureuse - réserver et payer (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Saga confirmée', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('reservationId', body.id);",
+              "pm.test('Réservation confirmée', function () { pm.expect(body.statut).to.eql('CONFIRMEE'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Correlation-ID", "value": "postman-saga-happy" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nbPlaces\": 1,\n  \"methodePaiement\": \"CARTE\",\n  \"userId\": \"{{userId}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/voyages/{{voyageId}}/reservations"
+      }
+    },
+    {
+      "name": "Lire le détail agrégé du voyage",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-Correlation-ID", "value": "postman-saga-detail" }],
+        "url": "{{baseUrl}}/api/v1/voyages/{{voyageId}}"
+      }
+    },
+    {
+      "name": "Retry paiement idempotent (200)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"methodePaiement\": \"CARTE\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/reservations/{{reservationId}}/paiement?userId={{userId}}"
+      }
+    },
+    {
+      "name": "Annuler le voyage - rembourse et compense (200)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"statut\": \"ANNULEE\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/reservations/{{reservationId}}?userId={{userId}}"
+      }
+    },
+    {
+      "name": "Créer voyage avec paiement au-dessus du plafond",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Voyage créé', function () { pm.response.to.have.status(201); });",
+              "pm.collectionVariables.set('voyageRefusId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"titre\": \"Voyage refus paiement\",\n  \"destination\": \"Paris\",\n  \"volId\": 1,\n  \"hotelId\": 1,\n  \"chambreId\": 1,\n  \"dateArrivee\": \"2030-08-10\",\n  \"dateDepart\": \"2030-08-12\",\n  \"prixParPersonne\": 10001.00,\n  \"devise\": \"TND\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/voyages"
+      }
+    },
+    {
+      "name": "Échec paiement (402) - compensations visibles dans les logs",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Paiement refusé', function () { pm.response.to.have.status(402); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Correlation-ID", "value": "postman-saga-payment-failure" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nbPlaces\": 1,\n  \"methodePaiement\": \"CARTE\",\n  \"userId\": \"{{userId}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/voyages/{{voyageRefusId}}/reservations"
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: service-paiement
+  profiles:
+    default: dev
+
+server:
+  port: 8083
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+app:
+  security:
+    jwt:
+      enabled: false
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  pattern:
+    level: "%5p [correlationId:%X{correlationId}]"

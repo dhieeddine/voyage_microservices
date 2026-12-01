@@ -1,0 +1,133 @@
+{
+  "info": {
+    "_postman_id": "31a7b420-8ec4-4c53-83f1-62ac2d7b240a",
+    "name": "Microservice Paiement",
+    "description": "Scénarios de paiement, idempotence et remboursement. Le profil dev ne requiert pas de JWT.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8083" },
+    { "key": "idempotencyKey", "value": "" },
+    { "key": "paymentId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Paiement réussi (201)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Créé', function () { pm.response.to.have.status(201); });",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('paymentId', body.id);",
+              "pm.collectionVariables.set('firstPaymentResponse', JSON.stringify(body));",
+              "pm.test('Paiement réussi', function () { pm.expect(body.statut).to.eql('SUCCESS'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" },
+          { "key": "X-Correlation-ID", "value": "postman-paiement-demo" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reservationId\": \"reservation-demo-001\",\n  \"montant\": 250.00,\n  \"devise\": \"TND\",\n  \"methodePaiement\": \"CARTE\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/paiements"
+      }
+    },
+    {
+      "name": "Retry avec la même clé (même réponse, pas de nouveau débit)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Réponse idempotente 201', function () { pm.response.to.have.status(201); });",
+              "pm.test('Même corps que la première réponse', function () { pm.expect(JSON.stringify(pm.response.json())).to.eql(pm.collectionVariables.get('firstPaymentResponse')); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reservationId\": \"reservation-demo-001\",\n  \"montant\": 250.00,\n  \"devise\": \"TND\",\n  \"methodePaiement\": \"CARTE\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/paiements"
+      }
+    },
+    {
+      "name": "Paiement au-dessus du plafond (402)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Paiement refusé', function () { pm.response.to.have.status(402); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reservationId\": \"reservation-demo-002\",\n  \"montant\": 10001.00,\n  \"devise\": \"TND\",\n  \"methodePaiement\": \"CARTE\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/paiements"
+      }
+    },
+    {
+      "name": "Rembourser le paiement créé",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/paiements/{{paymentId}}/remboursement"
+      }
+    },
+    {
+      "name": "Retry remboursement (idempotent)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/paiements/{{paymentId}}/remboursement"
+      }
+    }
+  ]
+}
